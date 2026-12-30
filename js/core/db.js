@@ -4,6 +4,82 @@
 const DB_KEY = 'shop_admin_marketer_v2';
 let DB = null;
 const STATE = { userId: null, view: 'catalog', cart: [], modal: null, editing: null };
+
+
+/* ================================================================
+   ترقية قاعدة البيانات - إضافة حقول الحجز والعمولات الجديدة
+   هذا الكود آمن تماماً: يضيف فقط الحقول الناقصة دون المساس بالبيانات الحالية
+   ================================================================ */
+(function upgradeDB() {
+
+  // 1. مصفوفات جديدة مطلوبة للنظام الجديد
+  if (!Array.isArray(DB.cartReservations)) DB.cartReservations = [];
+  if (!Array.isArray(DB.orderStatusHistory)) DB.orderStatusHistory = [];
+  if (!Array.isArray(DB.deliveries)) DB.deliveries = [];
+  if (!Array.isArray(DB.commissions)) DB.commissions = [];
+  if (!Array.isArray(DB.returns)) DB.returns = [];
+  if (!Array.isArray(DB.stockAlerts)) DB.stockAlerts = [];
+
+  // 2. التأكد من وجود كائن الإعدادات
+  if (!DB.settings) DB.settings = {};
+
+  // 3. شرائح العمولة الافتراضية (50 ج للقطعة، و65 ج من 3 قطع)
+  if (!DB.settings.defaultCommissionTiers) {
+    DB.settings.defaultCommissionTiers = [
+      { threshold: 0, rate: 50 },   // 50 جنيهاً لكل قطعة
+      { threshold: 3, rate: 65 },   // 65 جنيهاً لكل قطعة عند تسليم 3 قطع أو أكثر
+    ];
+  }
+
+  // 4. إعدادات أخرى
+  if (typeof DB.settings.holdingPeriodDays === 'undefined') {
+    DB.settings.holdingPeriodDays = 0;        // أيام حجز العمولة قبل السحب (0 = فوري)
+  }
+  if (typeof DB.settings.fixedShippingRate === 'undefined') {
+    DB.settings.fixedShippingRate = 30;       // تكلفة الشحن الثابتة
+  }
+  if (typeof DB.settings.vatPercent === 'undefined') {
+    DB.settings.vatPercent = 14;              // نسبة الضريبة
+  }
+  if (typeof DB.settings.cartReservationMinutes === 'undefined') {
+    DB.settings.cartReservationMinutes = 5;   // مدة حجز السلة بالدقائق
+  }
+
+  // 5. ترقية المستخدمين (المسوقين) لإضافة حقول العمولة الجديدة
+  if (Array.isArray(DB.users)) {
+    DB.users.forEach(user => {
+      if (user.role === 'marketer') {
+        // إضافة شرائح عمولة لكل مسوق إذا لم تكن موجودة
+        if (!Array.isArray(user.commissionTiers)) {
+          user.commissionTiers = DB.settings.defaultCommissionTiers;
+        }
+        // إضافة فترة حجز العمولة للمسوق إذا لم تكن موجودة
+        if (typeof user.holdingPeriodDays === 'undefined') {
+          user.holdingPeriodDays = DB.settings.holdingPeriodDays;
+        }
+      }
+    });
+  }
+
+  // 6. ترقية الأصناف لإضافة حقل الخصم المؤقت
+  if (Array.isArray(DB.variants)) {
+    DB.variants.forEach(v => {
+      if (typeof v.tempDeduction === 'undefined') v.tempDeduction = 0;
+      if (typeof v.reservedQuantity === 'undefined') v.reservedQuantity = 0;
+      if (typeof v.damagedQuantity === 'undefined') v.damagedQuantity = 0;
+      if (typeof v.lowStockAlert === 'undefined') v.lowStockAlert = 5;
+    });
+  }
+
+  // 7. حفظ التغييرات (إذا كانت دالة الحفظ موجودة)
+  if (typeof saveDB === 'function') {
+    saveDB();
+  }
+
+  console.log('✅ تم ترقية قاعدة البيانات بنجاح');
+})();
+
+
 function loadDB() {
   try {
     const raw = localStorage.getItem(DB_KEY);
@@ -65,3 +141,5 @@ function createSeedDB() {
     ledger: [], auditLogs: [], orderStatusHistory: [], stockAlerts: [],
   };
 }
+
+
