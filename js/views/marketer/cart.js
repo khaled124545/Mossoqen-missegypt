@@ -1,122 +1,181 @@
 /* ================================================================
-   CART + CHECKOUT
+   Mossoqen - Miss Egypt
+   File: js/views/marketer/cart.js
+   الوصف: سلة المسوق مع إدارة الحجز المؤقت وإرسال الطلب
    ================================================================ */
-function renderMyCart(container) {
+
+function renderCart(container) {
   container.innerHTML = '';
-  if (!STATE.cart.length) {
-    container.appendChild(el('div', { class: 'empty-state' },
-      el('div', { class: 'icon' }, '🛒'),
-      el('h3', null, 'السلة فارغة'),
-      el('p', null, 'أضف منتجات من الكتالوج لبدء طلب جديد')));
+  container.appendChild(el('h2', { class: 'page-title' }, '🛒 سلة المشتريات'));
+
+  if (!STATE.cart || STATE.cart.length === 0) {
+    container.appendChild(el('div', {
+      class: 'empty-state',
+      style: { textAlign: 'center', padding: '40px' },
+    }, 'السلة فارغة'));
     return;
   }
 
-  const card = el('div', { class: 'card' });
-  card.appendChild(el('h2', null, '🛒 سلة الطلبات'));
-
-  let subtotal = 0, expectedComm = 0;
-  const tableWrap = el('div', { class: 'table-wrap' });
-  const table = el('table');
-  table.appendChild(el('thead', null, el('tr', null,
-    el('th', null, 'المنتج'), el('th', null, 'الكمية'), el('th', null, 'السعر'),
-    el('th', null, 'الإجمالي'), el('th', null, 'العمولة'), el('th', null, ''))));
-  const tbody = el('tbody');
-  STATE.cart.forEach((c, idx) => {
-    const lineTotal = c.unitPrice * c.qty;
-    const lineComm = c.commissionPerUnit * c.qty;
-    subtotal += lineTotal;
-    expectedComm += lineComm;
-    tbody.appendChild(el('tr', null,
-      el('td', null, el('div', { style: { fontWeight: 'bold', fontSize: '12px' } }, c.productName), el('div', { class: 'text-muted', style: { fontSize: '10px' } }, c.variantName)),
-      el('td', null, String(c.qty)),
-      el('td', null, fmt(c.unitPrice)),
-      el('td', null, fmt(lineTotal)),
-      el('td', { class: 'text-gold' }, fmt(lineComm)),
-      el('td', null, el('button', {
-        class: 'btn btn-danger btn-sm',
-        onclick: () => { STATE.cart.splice(idx, 1); updateCartBadge(); saveDB(); renderMyCart(container); }
-      }, '🗑️'))
-    ));
-  });
-  table.appendChild(tbody);
-  tableWrap.appendChild(table);
-  card.appendChild(tableWrap);
-
-  const tax = round2(subtotal * DB.settings.vatPercent / 100);
-  const shipping = round2(DB.settings.fixedShippingRate || 30);
-  const total = round2(subtotal + tax + shipping);
-
-  card.appendChild(el('div', { class: 'mt-2', style: { textAlign: 'left', fontSize: '14px', padding: '10px', background: '#F8F9FB', borderRadius: '8px' } },
-    el('div', null, `المجموع الفرعي: ${fmt(subtotal)} ج.م`),
-    el('div', null, `الضريبة (${DB.settings.vatPercent}%): ${fmt(tax)} ج.م`),
-    el('div', null, `الشحن: ${fmt(shipping)} ج.م`),
-    el('div', { style: { fontSize: '17px', fontWeight: 'bold', color: 'var(--gold)', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid var(--border)' } }, `الإجمالي: ${fmt(total)} ج.م`),
-    el('div', { style: { color: 'var(--green)', fontSize: '12px', marginTop: '4px' } }, `💰 عمولتك المتوقعة: ${fmt(expectedComm)} ج.م`)
-  ));
-
-  card.appendChild(el('button', {
-    class: 'btn btn-gold mt-2', style: { width: '100%', padding: '12px', fontSize: '14px' },
-    onclick: openCheckoutModal
-  }, '📝 متابعة الطلب'));
-
-  container.appendChild(card);
+  renderMyCart(container);
 }
 
-function openCheckoutModal() {
-  const customers = DB.marketerCustomers.filter(c => c.marketerId === STATE.userId);
-  if (!customers.length) {
-    toast('أضف عميلاً أولاً من تبويب "عملائي"', 'error');
+function renderMyCart(container) {
+  const marketer = DB.users.find(u => u.id === STATE.userId);
+
+  // جدول العناصر
+  const table = el('table', { class: 'data-table' });
+  const thead = el('thead');
+  thead.appendChild(el('tr', {},
+    el('th', {}, 'المنتج'),
+    el('th', {}, 'الكمية'),
+    el('th', {}, 'السعر'),
+    el('th', {}, 'الإجمالي'),
+    el('th', {}, 'العمولة'),
+    el('th', {}, '')
+  ));
+  table.appendChild(thead);
+
+  const tbody = el('tbody');
+  let subtotal = 0;
+  let totalCommission = 0;
+
+  STATE.cart.forEach((c, idx) => {
+    const lineTotal = round2(c.unitPrice * c.qty);
+    subtotal += lineTotal;
+
+    // حساب العمولة بناءً على شرائح المسوق
+    const variant = DB.variants.find(v => v.id === c.variantId);
+    const product = variant ? DB.products.find(p => p.id === variant.productId) : null;
+    const commRate = (variant && product)
+      ? Commission.calcPerUnit(marketer, variant, product, c.qty, null)
+      : c.commissionPerUnit;
+    const commTotal = round2(commRate * c.qty);
+    totalCommission += commTotal;
+
+    const tr = el('tr');
+    tr.appendChild(el('td', {}, `${c.productName}<br><small>${c.variantName}</small>`));
+    tr.appendChild(el('td', {}, String(c.qty)));
+    tr.appendChild(el('td', {}, `${fmt(c.unitPrice)} ج`));
+    tr.appendChild(el('td', {}, `${fmt(lineTotal)} ج`));
+    tr.appendChild(el('td', { style: { color: 'var(--green)' } }, `${fmt(commTotal)} ج`));
+
+    // زر الحذف
+    tr.appendChild(el('td', {},
+      el('button', {
+        class: 'btn btn-danger btn-sm',
+        onclick: () => {
+          Inventory.releaseCart(STATE.userId, c.variantId, c.qty);
+          STATE.cart.splice(idx, 1);
+          updateCartBadge();
+          saveDB();
+          renderCart(container);
+          toast('تم الحذف من السلة', 'info');
+        },
+      }, '🗑️')
+    ));
+
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  container.appendChild(table);
+
+  // ملخص السلة
+  const summary = el('div', { class: 'cart-summary', style: { marginTop: '16px', padding: '16px', background: 'var(--bg-card)', borderRadius: '8px' } });
+  summary.appendChild(el('div', {}, `الإجمالي الفرعي: ${fmt(round2(subtotal))} ج.م`));
+  summary.appendChild(el('div', { style: { color: 'var(--green)', fontWeight: 'bold' } },
+    `💰 إجمالي عمولتك المتوقعة: ${fmt(round2(totalCommission))} ج.م`));
+  summary.appendChild(el('div', {
+    style: { color: 'var(--text-muted)', fontSize: '11px', marginTop: '4px' },
+  }, '⚠️ العمولة النهائية تُحسب على القطع المُسلّمة فعلياً وحسب شرائح المسوق'));
+
+  // تنبيه انتهاء الحجز
+  summary.appendChild(el('div', {
+    style: { color: 'var(--orange)', fontSize: '11px', marginTop: '8px' },
+  }, '⏱️ الحجز ساري لمدة 5 دقائق من الإضافة. إذا لم تُرسل الطلب سيتم إلغاء الحجز تلقائياً.'));
+
+  container.appendChild(summary);
+
+  // زر إرسال الطلب
+  container.appendChild(el('button', {
+    class: 'btn btn-primary',
+    style: { marginTop: '16px', width: '100%', padding: '12px' },
+    onclick: () => submitOrder(container),
+  }, '📤 إرسال الطلب'));
+
+  // زر إفراغ السلة
+  container.appendChild(el('button', {
+    class: 'btn btn-secondary',
+    style: { marginTop: '8px', width: '100%' },
+    onclick: () => {
+      for (const c of STATE.cart) {
+        Inventory.releaseCart(STATE.userId, c.variantId, c.qty);
+      }
+      STATE.cart = [];
+      updateCartBadge();
+      saveDB();
+      renderCart(container);
+      toast('تم إفراغ السلة', 'info');
+    },
+  }, '🗑️ إفراغ السلة'));
+}
+
+// ─── إرسال الطلب ───
+function submitOrder(container) {
+  if (!STATE.cart || STATE.cart.length === 0) {
+    toast('السلة فارغة', 'error');
     return;
   }
-  const custSel = el('select', null, ...customers.map(c => el('option', { value: c.id }, c.fullName)));
-  const addrSel = el('select');
-  function fillAddr() {
-    addrSel.innerHTML = '';
-    const addrs = DB.addresses.filter(a => a.customerId === custSel.value);
-    if (!addrs.length) { addrSel.appendChild(el('option', { value: '' }, '— لا يوجد عنوان —')); return; }
-    addrs.forEach(a => addrSel.appendChild(el('option', { value: a.id }, `${a.city} - ${a.address}`)));
+
+  // اختيار عنوان التسليم
+  const customer = DB.customers.find(c => c.marketerId === STATE.userId);
+  if (!customer) {
+    toast('يرجى إضافة بيانات عميل أولاً', 'error');
+    return;
   }
-  custSel.onchange = fillAddr;
-  fillAddr();
 
-  const schedSel = el('select', null,
-    el('option', { value: 'upfront' }, '💵 دفع كامل مقدماً'),
-    el('option', { value: 'per_delivery' }, '📦 دفع عند كل تسليم'));
-  const notesInp = el('textarea', { rows: '2', placeholder: 'ملاحظات (اختياري)' });
+  const addresses = DB.addresses.filter(a => a.customerId === customer.id);
+  if (!addresses.length) {
+    toast('يرجى إضافة عنوان تسليم أولاً', 'error');
+    return;
+  }
 
-  openModal('📝 إتمام الطلب', body => {
-    body.appendChild(el('div', { class: 'form-group' }, el('label', null, 'العميل'), custSel));
-    body.appendChild(el('div', { class: 'form-group' }, el('label', null, 'العنوان'), addrSel));
-    body.appendChild(el('div', { class: 'form-group' }, el('label', null, 'جدول الدفع'), schedSel));
-    body.appendChild(el('div', { class: 'form-group' }, el('label', null, 'ملاحظات'), notesInp));
-  }, footer => {
-    footer.appendChild(el('button', { class: 'btn btn-secondary', onclick: closeModal }, 'إلغاء'));
-    footer.appendChild(el('button', {
-      class: 'btn btn-gold',
-      onclick: () => {
-        try {
-          const order = createOrder({
-            marketerId: STATE.userId,
-            customerId: custSel.value,
-            addressId: addrSel.value || null,
-            paymentSchedule: schedSel.value,
-            shippingMethod: 'proportional',
-            items: STATE.cart.map(c => ({ variantId: c.variantId, qty: c.qty })),
-            couponCode: null,
-            notes: notesInp.value,
-          });
-          if (order.paymentSchedule === 'upfront') {
-            DB.payments.push({
-              id: uuid(), orderId: order.id, deliveryId: null,
-              paymentMethod: 'cash', amount: order.totalAmount,
-              status: 'unpaid', transactionRef: null, createdAt: now(),
-            });
-          }
-          STATE.cart = [];
-          saveDB(); closeModal(); renderApp();
-          toast(`تم إنشاء الطلب #${order.id.slice(0, 8)}`, 'success');
-        } catch (e) { toast(e.message, 'error'); }
-      }
-    }, '✅ تأكيد الطلب'));
-  });
+  // بناء عناصر الطلب
+  const items = STATE.cart.map(c => ({
+    variantId: c.variantId,
+    qty: c.qty,
+    customCommission: null,
+  }));
+
+  try {
+    const order = createOrder({
+      marketerId: STATE.userId,
+      customerId: customer.id,
+      addressId: addresses[0].id,
+      paymentSchedule: 'cod',
+      shippingMethod: 'standard',
+      items,
+      couponCode: null,
+      notes: '',
+    });
+
+    STATE.cart = [];
+    updateCartBadge();
+    saveDB();
+
+    toast(`✅ تم إرسال الطلب بنجاح! رقم الطلب: ${order.id.slice(0, 8)}`, 'success');
+    navigateTo('orders');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ─── تحديث عداد السلة ───
+function updateCartBadge() {
+  const badge = document.getElementById('cart-badge');
+  if (badge) {
+    const count = STATE.cart.reduce((s, c) => s + c.qty, 0);
+    badge.textContent = count > 0 ? String(count) : '';
+    badge.style.display = count > 0 ? 'flex' : 'none';
+  }
 }
