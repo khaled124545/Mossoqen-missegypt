@@ -1,0 +1,26 @@
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --gold:#D4AF37;--gold-dark:#B8962E;--navy:#1B2631;--white:#FFF;
+  --slate:#708090;--green:#27AE60;--red:#C0392B;--amber:#F39C12;
+  --bg:#F5F6FA;--border:#E1E4E8;--text:#2C3E50;--muted:#7F8C8D;
+  --shadow:0 2px 8px rgba(0,0,0,.08);
+}
+html,body{height:100%}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;font-size:14px;min-height:100vh;overscroll-behavior-y:contain}
+#app{min-height:100vh;display:flex;flex-direction:column}
+.container{max-width:1400px;margin:0 auto;padding:16px;width:100%}
+
+/* Header */
+.header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--shadow);position:sticky;top:0;z-index:50}
+.header h1{font-size:16px;color:var(--gold);font-weight:bold}
+.header .user-info{display:flex;align-items:center;gap:10px;font-size:13px}
+.role-badge{background:var(--gold);color:var(--navy);padding:2px 10px;border-radius:12px;font-size:11px;font-weight:bold;white-space:nowrap}
+.header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);padding:6px 12px;border-radius:5px;cursor:pointer;font-size:12px;min-height:36px}
+.header button:hover{background:rgba(255,255,255,.1)}
+
+/* Nav tabs */
+.nav-tabs{background:#fff;border-bottom:1px solid var(--border);display:flex;gap:2px;padding:0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tabs button{background:transparent;border:none;padding:12px 16px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent;font-size:13px;font-weight:500;white-space:nowrap;min-height:44px;flex-shrink:0}
+.nav-tabs button:hover{color:var(--navy)}
+.nav-tabs button.active{color:var(--navy);border-bottom-color:var(--gold);font-weight:bold}

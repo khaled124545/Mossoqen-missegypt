@@ -1,0 +1,41 @@
+/* ============ MOBILE IMPROVEMENTS ============ */
+@media (max-width:768px){
+  body{font-size:13px}
+  .container{padding:10px;padding-bottom:80px}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .kpi{padding:10px;min-height:60px}
+  .kpi .value{font-size:17px}
+  .product-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .product-card .img{height:100px;font-size:32px}
+  .product-card .body{padding:8px}
+  .product-card .name{font-size:12px}
+  .product-card .price-retail{font-size:14px}
+  .header{padding:8px 12px}
+  .header h1{font-size:13px}
+  .header .user-info{gap:6px;font-size:12px}
+  .header button{padding:5px 9px;font-size:11px;min-height:34px}
+  .role-badge{padding:2px 7px;font-size:10px}
+  .nav-tabs{padding:0 8px}
+  .nav-tabs button{padding:11px 12px;font-size:12px;min-height:44px}
+  .card{padding:12px;border-radius:8px}
+  .card h2{font-size:14px;margin-bottom:10px}
+  th,td{padding:5px 6px;font-size:11px}
+  .btn{padding:8px 12px;min-height:42px;font-size:12px}
+  .btn-sm{padding:6px 9px;font-size:11px;min-height:36px}
+  .modal{max-width:100%;margin:0;max-height:100vh;border-radius:0;height:100%}
+  .modal-header{border-radius:0}
+  .modal-footer{border-radius:0}
+  .modal-body{padding:14px}
+  .modal-footer button{flex:1;min-height:48px}
+  .form-group input,.form-group select,.form-group textarea{min-height:44px;font-size:14px}
+  .wallet-card{padding:16px}
+  .wallet-card .value{font-size:22px}
+  .toast-container{left:10px;right:10px;bottom:10px}
+  .login-box{padding:24px 18px}
+  .login-box h1{font-size:19px}
+  .table-wrap{margin:0 -12px;padding:0 12px}
+  .modal-body .form-group label{font-size:13px}
+}
+
+/* Print */
+@media print{.header,.nav-tabs,.btn,.toast-container{display:none!important}}
